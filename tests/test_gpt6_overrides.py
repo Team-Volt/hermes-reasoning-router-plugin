@@ -65,6 +65,7 @@ HARD = "Audit the production deploy pipeline for security regressions and root c
         ("openai-codex/gpt-6.1-sol", "max", "max"),
         ("GPT-6.1-Sol", "none", "low"),
         ("gpt-6.2-sol", "none", "low"),
+        ("gpt-6.2-sol-mini", "max", "xhigh"),
         ("gpt-6.2-astra", "max", "max"),
         ("gpt-6.3-astra", "none", "low"),
         ("openai-codex/gpt-6.3-astra", "max", "max"),

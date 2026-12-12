@@ -59,9 +59,7 @@ _GPT6_MAX_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 _GPT6_TERRA_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 _GPT6_ASTRA_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Older Hermes versions treat these models as legacy, allowing none and dropping max.
-_PINNED_GPT_LADDERS = dict.fromkeys(
-    ("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"), _GPT6_ASTRA_EFFORTS
-)
+_PINNED_ASTRA_MODELS = {"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"}
 _CODEX_LEGACY_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 _CLAUDE_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 DEFAULT_CONFIG = {
@@ -2645,9 +2643,8 @@ def _supported_efforts_for_model(model: str) -> tuple[str, ...] | None:
     if not bare:
         return None
     if bare.startswith("gpt-"):
-        for prefix, ladder in _PINNED_GPT_LADDERS.items():
-            if bare == prefix or bare.startswith(prefix + "-"):
-                return ladder
+        if bare in _PINNED_ASTRA_MODELS or bare == "gpt-6.1-sol" or bare.startswith("gpt-6.1-sol-"):
+            return _GPT6_ASTRA_EFFORTS
         try:  # stay in lockstep with Hermes when it is importable
             from agent.reasoning_effort import codex_supported_efforts
 
