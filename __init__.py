@@ -2643,7 +2643,11 @@ def _supported_efforts_for_model(model: str) -> tuple[str, ...] | None:
     if not bare:
         return None
     if bare.startswith("gpt-"):
-        if bare in _PINNED_ASTRA_MODELS or bare == "gpt-6.1-sol" or bare.startswith("gpt-6.1-sol-"):
+        if (
+            bare.removesuffix("-900k") in _PINNED_ASTRA_MODELS
+            or bare == "gpt-6.1-sol"
+            or bare.startswith("gpt-6.1-sol-")
+        ):
             return _GPT6_ASTRA_EFFORTS
         try:  # stay in lockstep with Hermes when it is importable
             from agent.reasoning_effort import codex_supported_efforts
