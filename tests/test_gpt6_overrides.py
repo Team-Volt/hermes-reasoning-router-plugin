@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+import sys
+from types import ModuleType, SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from test_reasoning_router import FakeGateway, event, load_plugin
@@ -64,6 +66,11 @@ HARD = "Audit the production deploy pipeline for security regressions and root c
         ("gpt-6.1-sol", "minimal", "low"),
         ("openai-codex/gpt-6.1-sol", "max", "max"),
         ("GPT-6.1-Sol", "none", "low"),
+        ("gpt-6.2-sol", "none", "low"),
+        ("gpt-6.2-sol-mini", "max", "xhigh"),
+        ("gpt-6.2-astra", "max", "max"),
+        ("gpt-6.3-astra", "none", "low"),
+        ("openai-codex/gpt-6.3-astra", "max", "max"),
         ("some-local-model", "max", "max"),
         ("", "max", "max"),
     ),
@@ -92,18 +99,42 @@ def test_sol_session_keeps_max():
     assert gw.calls == [(KEY, {"enabled": True, "effort": "max"})]
 
 
-def test_gpt61_sol_ladder_is_pinned_over_older_hermes(monkeypatch):
-    """An older Hermes resolver returns the legacy none..xhigh ladder for 6.1 Sol."""
-    import sys
-    import types
-
-    plugin = load_plugin()
-    fake = types.ModuleType("agent.reasoning_effort")
-    setattr(fake, "codex_supported_efforts", lambda _m: ("none", "low", "medium", "high", "xhigh"))
-    monkeypatch.setitem(sys.modules, "agent", types.ModuleType("agent"))
+@pytest.fixture
+def stale_hermes_resolver(monkeypatch):
+    resolver = Mock(return_value=("none", "low", "medium", "high", "xhigh"))
+    fake = ModuleType("agent.reasoning_effort")
+    fake.codex_supported_efforts = resolver
+    monkeypatch.setitem(sys.modules, "agent", ModuleType("agent"))
     monkeypatch.setitem(sys.modules, "agent.reasoning_effort", fake)
-    assert plugin._supported_efforts_for_model("gpt-6.1-sol") == ("low", "medium", "high", "xhigh", "max")
-    assert plugin._supported_efforts_for_model("gpt-6-sol") == ("none", "low", "medium", "high", "xhigh")
+    return resolver
+
+
+@pytest.mark.parametrize(
+    "model",
+    (
+        "gpt-6.1-sol",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6.3-astra",
+        "gpt-6.2-sol-900k",
+        "gpt-6.2-astra-900k",
+        "gpt-6.3-astra-900k",
+        "openai-codex/gpt-6.3-astra-900k",
+    ),
+)
+def test_gpt6_ladders_are_pinned_over_older_hermes(model, stale_hermes_resolver):
+    plugin = load_plugin()
+    assert plugin._supported_efforts_for_model(model) == ("low", "medium", "high", "xhigh", "max")
+
+
+@pytest.mark.parametrize(
+    "model",
+    ("gpt-6-sol", "gpt-6.2-sol-mini", "gpt-6.3-astra-preview", "gpt-6.3-astra-900k-900k"),
+)
+def test_other_gpt6_models_use_the_hermes_resolver(model, stale_hermes_resolver):
+    plugin = load_plugin()
+    assert plugin._supported_efforts_for_model(model) == ("none", "low", "medium", "high", "xhigh")
+    stale_hermes_resolver.assert_called_once_with(model)
 
 
 def test_gpt61_sol_session_keeps_max():
@@ -116,6 +147,13 @@ def test_gpt61_sol_session_keeps_max():
 def test_gpt61_sol_session_never_disables_reasoning():
     plugin = load_plugin()
     gw = StatefulGateway({"reasoning_router": {"enabled": True}}, model="gpt-6.1-sol")
+    plugin.pre_gateway_dispatch(event("thanks!"), gateway=gw)
+    assert gw.calls == [(KEY, {"enabled": True, "effort": "low"})]
+
+
+def test_gpt63_astra_900k_session_never_disables_reasoning(stale_hermes_resolver):
+    plugin = load_plugin()
+    gw = StatefulGateway({"reasoning_router": {"enabled": True}}, model="gpt-6.3-astra-900k")
     plugin.pre_gateway_dispatch(event("thanks!"), gateway=gw)
     assert gw.calls == [(KEY, {"enabled": True, "effort": "low"})]
 

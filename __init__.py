@@ -53,16 +53,13 @@ _fallback_clamp_effort = _effort._fallback_clamp_effort
 _reasoning_config_for_effort = _effort._reasoning_config_for_effort
 
 # Per-model wire ladders (mirrors hermes agent/reasoning_effort.py). Used only when
-# Hermes' own resolver is unavailable. GPT-6 Sol/Luna (and gpt-5.6) accept max;
+# Hermes' resolver is unavailable or predates the model. GPT-6 Sol/Luna (and gpt-5.6) accept max;
 # Terra stops at xhigh; Astra and GPT-6.1 Sol have no disable/minimal level.
 _GPT6_MAX_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 _GPT6_TERRA_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 _GPT6_ASTRA_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-# GPT-6.1 Sol (released 2026-09-29): low..max, no none/minimal (OpenAI model page).
-_GPT61_SOL_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-# Models newer than some Hermes releases: pinned here so an older Hermes resolver
-# (which falls back to the legacy none..xhigh ladder) can't cap max or send none.
-_PINNED_GPT_LADDERS = {"gpt-6.1-sol": _GPT61_SOL_EFFORTS}
+# Older Hermes versions treat these models as legacy, allowing none and dropping max.
+_PINNED_ASTRA_MODELS = {"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"}
 _CODEX_LEGACY_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 _CLAUDE_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 DEFAULT_CONFIG = {
@@ -2646,9 +2643,12 @@ def _supported_efforts_for_model(model: str) -> tuple[str, ...] | None:
     if not bare:
         return None
     if bare.startswith("gpt-"):
-        for prefix, ladder in _PINNED_GPT_LADDERS.items():
-            if bare == prefix or bare.startswith(prefix + "-"):
-                return ladder
+        if (
+            bare.removesuffix("-900k") in _PINNED_ASTRA_MODELS
+            or bare == "gpt-6.1-sol"
+            or bare.startswith("gpt-6.1-sol-")
+        ):
+            return _GPT6_ASTRA_EFFORTS
         try:  # stay in lockstep with Hermes when it is importable
             from agent.reasoning_effort import codex_supported_efforts
 

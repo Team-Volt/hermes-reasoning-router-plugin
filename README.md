@@ -59,9 +59,11 @@ If `semantic_classifier_enabled` is true, deterministic routing still runs first
 
 High-complexity categories are counted. If a message hits at least `xhigh_high_match_threshold` categories, it routes to `xhigh` even without an explicit “xhigh” phrase.
 
-### GPT-6 Astra, Sol, Luna, Terra, and GPT-6.1 Sol
+### GPT-6 reasoning levels
 
-The router is model-agnostic. Routes are clamped onto the session model's real effort ladder (`model_aware_clamp`, on by default): `gpt-6-sol`, `gpt-6-luna` and `gpt-5.6-*` accept `max`; `gpt-6-terra` stops at `xhigh`; `gpt-6-astra` and `gpt-6.1-sol` accept `low` through `max` with no `none`/`minimal` (a "no reasoning" route becomes `low`); older `gpt-5.x` stop at `xhigh`; Claude models accept `none` through `max`. When Hermes is importable its own `codex_supported_efforts` is used, so the ladders stay in lockstep. The one exception is `gpt-6.1-sol`: its ladder is pinned in the plugin because Hermes releases that predate it fall back to the legacy `none`..`xhigh` ladder, which would cap `max` and send an unsupported `none`. Codex may call its maximum orchestration tier **Ultra**, but `ultra` is not a valid `reasoning.effort` wire value; the router normalizes that label to `max` before setting Hermes' session override.
+With `model_aware_clamp` on by default, the router uses Hermes' `codex_supported_efforts` when available. It pins GPT-6.1 Sol, GPT-6.2 Sol and Astra, and [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) to `low` through `max` even on older Hermes versions. Requests for `none` or `minimal` become `low`. `ultra` means `max`, subject to your configured cap.
+
+Hermes v1.0.2 still reduces GPT-6.3 Astra `max` to `xhigh` in its Codex transport. The plugin cannot raise that limit. GPT-6 Terra stops at `xhigh`; GPT-6 Sol, Luna and GPT-5.6 support `max`.
 
 The default router clamp remains `max: xhigh` for backward compatibility and predictable cost. Opt into the new tier with `/reasoning-router max max` (or `/reasoning-router max ultra`) only when the active provider/model supports it.
 
